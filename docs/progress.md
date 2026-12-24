@@ -7,12 +7,13 @@
 ---
 
 ## Current status
-- **Branch:** `main` (2026-12-25). Last commit c218cd9; uncommitted: "رقم مرجع السداد" on payments + docs.
-- **Last done:** "رقم مرجع السداد" in the payment form, required for تابي / تمارا (2026-12-25; local migration ran). Before that: permission `filter_reports_by_reg_by` "فلتر التقارير بالموظفين" — employees with it get the "تم التسجيل عن طريق" filter on all 10 reports (2026-11-26; local migration ran, id 8). Before that: ReminderModule "الأشعارات" (2026-11-25; local migrations ran): reminders with several alert times, per-person read state, bell icon in the header, one-card-per-row list. Before that: course name link in courses list, student name opens the details popup on the course page, iOS popup fix (b3e584b, 2026-11-12); search box on the all-courses report + safe search query (9cadafa, 2026-11-22). Before that (2026-11-09): mobile responsive layout (29e8906), status "محال إلى القضاء" + its report, report date filter, notes in exports, names list, payment methods list. All local migrations ran.
+- **Branch:** `main` (2026-12-25). Last commit 31f4e45; uncommitted: filters in the report Excel file names + docs.
+- **Last done:** Excel file names of the reports include the filters used (2026-12-25; no migration). Before that: "رقم مرجع السداد" in the payment form, required for تابي / تمارا (2026-12-25; local migration ran). Before that: permission `filter_reports_by_reg_by` "فلتر التقارير بالموظفين" — employees with it get the "تم التسجيل عن طريق" filter on all 10 reports (2026-11-26; local migration ran, id 8). Before that: ReminderModule "الأشعارات" (2026-11-25; local migrations ran): reminders with several alert times, per-person read state, bell icon in the header, one-card-per-row list. Before that: course name link in courses list, student name opens the details popup on the course page, iOS popup fix (b3e584b, 2026-11-12); search box on the all-courses report + safe search query (9cadafa, 2026-11-22). Before that (2026-11-09): mobile responsive layout (29e8906), status "محال إلى القضاء" + its report, report date filter, notes in exports, names list, payment methods list. All local migrations ran.
 - **Working on:** nothing in progress.
 - **Not yet verified (ReminderModule):** 60s icon refresh in a real browser, real phone. (AJAX read was checked in Chrome with a saved response and via HTTP tests; the owner is already using it locally.)
 - **Questions open with the owner (ReminderModule):** (1) label "الأشعارات" vs standard "الإشعارات"; (2) rename "لي فقط" to "لي وللإدارة فقط" (admin now receives private reminders); (3) default audience on create is "لي فقط" — keep, switch to "الكل", or select nothing.
 - **Not yet verified:** nothing from b3e584b / 9cadafa was opened in a browser by Claude. To check: (1) real iPhone — course + student page popups (name, التفاصيل / الدفعات / تغيير حالة الدفع) open above the dark overlay and can be closed; the owner hasn't confirmed the fix; (2) desktop — popups look the same now that they sit under `<body>` (styles inherited from the card/table no longer apply); (3) all-courses report — search + branch + reg-by + date fit on one line for admin. Also iOS tap on the settings sub-menu (29e8906).
+- **Not yet verified (payments modal):** phone width of the wider modal / one-row form (checked in Chrome at 800–1400px only).
 - **Before deploying (payment reference):** `php artisan module:migrate CourseModule` (adds `course_reg_payments.reference_number`) — without it every new payment fails.
 - **Before deploying (report permission):** `php artisan module:migrate PermissionModule` (creates `filter_reports_by_reg_by`), then `SELECT id FROM permissions WHERE name='filter_reports_by_reg_by'` must be **8** (user forms send value="8"), then `php artisan permission:cache-reset`.
 - **Before deploying (ReminderModule):** enable it (`modules_statuses.json`) and migrate right away (`php artisan module:migrate ReminderModule`) — the header icon queries its tables on every page; then `optimize:clear`. Server must stay on app timezone Asia/Riyadh (times compared with PHP `now()`, not SQL).
@@ -29,6 +30,7 @@
   - `custom.js` doesn't URL-encode `srch` → a search containing `&`, `#` or `%` is cut off / misread
   - `GET` routes perform deletes (`/delete/{id}`, `/deleteReg/{id}`) — no CSRF protection
   - All-courses report export (`ReportAllCourses?export=yes`; its button is commented out in `courses_all`) → 500: `CourseExport` renders `admin.exports.courses_export`, which doesn't exist (`course_export.blade.php` is a registrations table)
+  - User portal users log (`user.reports.users_log`): controller ignores filters and branch (shows all logs) and doesn't pass `$users` / `$admins` / `$branches`, which `log_users` loops over → probably 500 (from reading the code, not run) (?)
   - Opening an admin URL without an admin session → 500 "Route [login] not defined" (auth redirect has no `login` route); affects all admin routes
   - `layoutmodule::users.login` is extended somewhere but that view doesn't exist (?)
   - Git tracks both `Database/Migrations` and `Database/migrations` for Course/Location/Student (case-only duplicates from 80cfb2b; only lowercase is used). Remove the uppercase copies from the index when convenient (`git rm -r --cached Modules/<X>Module/Database/Migrations`, check on a case-sensitive checkout)
@@ -76,6 +78,7 @@
   - `CourseReg` (student ↔ course): `main_price` / `student_price` / `price` (discount = `student_price − price`), exam fees, status (`course_reg_statuses`, with color), flags `is_course_paid`, `is_exam_paid`, `is_recive_cert`, `is_leave`, `is_lawer` (محال إلى القضاء, migration `2026_11_09_220728`; set from the status modal option `lawer` → `CourseRegService`; status cell shows "[ محال إلى القضاء ]" on `#a0670c` on course + student pages and the lawer report), `is_free`; registered-by (below).
   - Payments (`course_reg_payments`): type (course instalment / exam / re-exam fees), `paid_at`, method `payment_method_id` → `payment_methods` list "طرق الدفع" (SettingModule, 2026-11-09). Payments modal dropdown = active methods (`$paymentMethods`, passed by Course + Student `show()` in both portals via `CourseRegPaymentService::getPaymentMethods` / `PaymentMethodService::findAllActive`); `payAction` requires an active method (`CourseRegPaymentService::findPaymentMethod`) and writes only `payment_method_id` (old enum `pay_method` left NULL — it can't hold new names). Display uses `CourseRegPayment::payment_method_name` (list name incl. soft-deleted, else old `pay_method`); `paymentMethod` is eager-loaded via `$with`. Assigning an unknown payment sets `payment_method_id` by matching name (`PaymentMethodService::findOneByName`). Paid flags recalculated in `CourseRegPaymentService::takePayAction`.
   - "رقم مرجع السداد" (`course_reg_payments.reference_number`, 2026-12-25): required when the method is تابي / تمارا, optional otherwise; checked in the modal JS and in `payAction` (both portals); shown after the method (same line) in the payments list. Rule: `PaymentMethod::requires_reference` (name contains one of `REFERENCE_REQUIRED_NAMES`) — renaming a method to e.g. "Tabby" only turns it off. Not set when an unknown payment is assigned.
+  - Payments modal layout (2026-12-25): `max-width: 1100px` (details / status modals unchanged); the new-payment inputs + button are on one row ≥ 992px (`col-lg-*`), two rows on tablets (`col-md-*`). In this modal the `<form>` tag is inside a table, so the browser leaves it empty in the DOM (fields are still submitted) — in JS use `closest('.pay-modal')`, never `closest('form')`.
   - Unknown payments: transfers from unidentified payers, later assigned to a student's registration.
   - Per-student price / discount / exam-price overrides; receipt PDF generation; certificate delivered toggle.
   - "Registered by": `course_regs.reg_by_employee_id` → `reg_by_employees` (SettingModule, added 2026-11-09). Course page dropdown lists active names; saved by AJAX through `{portal}.updateRegBy`: controller → `CourseRegService::findRegByEmployee` → `RegByEmployeeService::findActiveOne` → repository; then `CourseRegService::updateRegBy`. Admin or users with `can_change_regby` can change it. Log description includes old and new name (`... - من <old> الي : <new>`; old empty → `----`). `CourseReg::registered_by_name` returns the list name (incl. soft-deleted), or the old text in `registered_by` for older rows; used everywhere it's displayed. Dropdown is Select2 RTL (`initRegBySelect()` in the view, initialised on "تغير" click with `dropdownParent` = the reg modal).
@@ -90,12 +93,13 @@
   - Names list is global (not per branch), managed by admin only.
   - Hijri dates removed; `paid_at` is Gregorian — because of commits f3fd3c6 / 270ed05.
   - `pay_type` stored in Arabic. Old `pay_method` enum column kept for legacy rows; mapped to `payment_method_id` by data migration `2026_11_09_000006_fill_payment_method_id_from_pay_method` (7 enum values → 7 list entries; 6,559 rows locally, 0 unmapped; reversible).
-- **Pending:** confirm iOS popup fix on a phone; receipt upload broken (Known issues); `coupon_id`, `need_work_agree` columns not clearly used (?); unknown payments (`unknown_payments.pay_method`) still use the fixed 7-value enum — new list methods can't be chosen there (?)
+- **Pending:** confirm iOS popup fix on a phone; receipt upload broken (Known issues); `coupon_id`, `need_work_agree` columns not clearly used (?); unknown payments (`unknown_payments.pay_method`) still use the fixed 7-value enum — new list methods can't be chosen there (?); assigning one doesn't ask for "رقم مرجع السداد", even for تابي / تمارا
 
 ### ReportModule
-- **Last updated:** 2026-11-26 (reg-by filter permission for employees)
+- **Last updated:** 2026-12-25 (filters in Excel file names)
 - **Files:** `Controllers/{Admin/ReportAdminController,User/ReportUserController}.php`, `Exports/{CourseExport,CourseRegExport,LogExport}.php`, views `admin/*.blade.php`, `admin/partials/date_range_filter.blade.php`, `admin/exports/course_reg_export.blade.php`
 - **How it works:** reports on CourseReg — not paid, instalments, exam not paid, fully paid, cert received / not received, by company, all students, all courses, students of one course, dropouts (leave), referred to court ("تقرير بالمحالين إلى القضاء", `is_lawer = 1`, `fltr_lawer` key, route `{portal}.reports.students_lawer`, view `students_lawer`; 2026-11-09), and users' activity log by date range. Paginated; Excel export. User side scoped to own branch and behind `show_reports`.
+- **Excel file names** (2026-12-25): `Services/ReportFileNameService::make(title, filters)` → "title - branch - عن طريق X - من .. الى .. - بحث ..xlsx" (users log: user name). Used by every export in both report controllers; it cleans illegal characters and caps the length. Pass only filters the report applies: user portal leaves out `brnch` (branch is forced), and its users log has none. New filter → add it there too.
 - **Student Excel exports** all render `exports/course_reg_export.blade.php` (8 student reports, per-course students, course page). Last column "ملاحظات" = `students.notes` (2026-11-09). Column "قطاع العمل" (`students.company`) shown only for admins or users with `show_company_in_reports` (`$showCompany` at top of the view).
 - **Filter "تم التسجيل عن طريق"** (2026-11-09): on the 9 student reports (all, not paid, instalments, exam not paid, paid, cert received / not, leave, lawer) + all-courses — admins, and employees with permission `filter_reports_by_reg_by` "فلتر التقارير بالموظفين" (2026-11-26). Views show it with `@isset($reg_by_employees)`: the admin controller always passes the list, `ReportUserController` only with the permission (`regByFilterData()`); `guardRegByFilter()` strips `regby` without it (pages, Excel, per-course students Excel). Query key `regby` = `reg_by_employees.id` or `none` (not set) → `CourseReg::scopeFilter`. Options from `RegByEmployeeService::findAllForFilter` (non-deleted; inactive labelled "(غير مفعل)"). JS in `public/admin-assets/js/custom.js` (`.filter-item-regby`, `#fltr_regby_val`) → also carried to the Excel export and pagination. All-courses report: same filter via `Course::scopeFilter` (`whereHas courses_regs`); "الطلاب" shows `employee / total`; per-course "تقرير الطلاب المسجلين" Excel link carries `regby`.
 - **Date range filter** (2026-11-09): partial `reportmodule::admin.partials.date_range_filter` — same look as the users log date filter (`.fltr-date-range-reg`, `.drnge-icon-reg`), placed inline after "تم التسجيل عن طريق" and before "تصدير ملف اكسل" (filters column widened to `col-lg-8`; `.rpt-date-filter` in `custom-rtl.css` only floats it) (pickadate, `yyyy-mm-dd`, inputs `#rpt_date_from` / `#rpt_date_to`) on the 9 student reports + all-courses report, both portals. Query keys `dateRngFrm` / `dateRngTo` (same names as users log). Student reports → `CourseReg::scopeFilter` on `course_regs.created_at` (registration date); all-courses → `Course::scopeFilter` on `start_at` (string column; handles `Y-m-d` and old `d-m-Y`). JS in `custom.js` (`.rpt-drange-apply` / `.rpt-drange-clear`, params added in `collectSearchSortFilterParams` → carried to Excel + pagination). Users log keeps its own date filter (`Log::scopeFilter`, also `yyyy-mm-dd` since 2026-11-09).
@@ -115,10 +119,10 @@
 - **Pending:** seeder not idempotent; no UI for roles.
 
 ### SettingModule (إعدادات النظام)
-- **Last updated:** 2026-11-09 (new)
+- **Last updated:** 2026-12-25
 - **Files:** `Controllers/Admin/{SettingAdminController,RegByEmployeeAdminController,PaymentMethodAdminController}.php`, `Models/{RegByEmployee,PaymentMethod}.php`, `Services/{RegByEmployeeService,PaymentMethodService}.php`, `Repository/{RegByEmployeeRepository,PaymentMethodRepository}.php`, migrations `2026_11_09_000001_create_reg_by_employees_table`, `2026_11_09_000004_create_payment_methods_table`, views `admin/index`, `admin/reg_by_employees/{index,edit}`, `admin/payment_methods/{index,edit}`; nav item "إعدادات النظام" (not a link — only opens the sub-menu) with hover sub-menu in `layoutmodule::admin.nav` (CSS `.has-submenu` / `.nav-submenu` in `public/admin-assets/css-rtl/custom-rtl.css`) — add new settings pages as `<li>` in that sub-menu
 - **How it works:** admin-only (`admin/settings`, `auth:admin`). Settings landing page → "قائمة تم التسجيل عن طريق": add (inline), edit name, activate/deactivate (`is_active`), delete (soft delete, POST). List shows registration count per name. Create/update/delete are logged. Only active names appear in the course dropdown.
-  - "طرق الدفع" (`admin/settings/payment_methods`, routes `admin.settings.payment_methods.*`): same pages/behaviour as the names list (add, edit, activate/deactivate, soft delete, logged); list shows payments count. Active methods appear in the payments modal (course + student pages).
+  - "طرق الدفع" (`admin/settings/payment_methods`, routes `admin.settings.payment_methods.*`): same pages/behaviour as the names list (add, edit, activate/deactivate, soft delete, logged); list shows payments count. Active methods appear in the payments modal (course + student pages). Names matter: "تابي" / "تمارا" in the name makes "رقم مرجع السداد" required (`PaymentMethod::REFERENCE_REQUIRED_NAMES`).
 - **Decisions:** soft delete so registrations/reports keep the name; unique name among non-deleted rows.
 - **Service methods (PaymentMethodService):** `findAll` (+ payments count), `findAllActive`, `findActiveOne`, `findOne`, `findOneByName` (unknown-payment mapping), `deleteOne`.
 - **Service methods (RegByEmployeeService):** `findAll` (admin list + regs count), `findAllActive` (dropdowns), `findActiveOne` (validation), `findAllForFilter` (report filter: non-deleted incl. inactive).
@@ -155,17 +159,23 @@
 
 ## Session log
 
+### 2026-12-25 — Filters in report Excel file names
+- **Changed:** new `ReportModule/Services/ReportFileNameService`; all `Excel::download` names in `ReportAdminController` + `ReportUserController`.
+- **Why:** owner request — tell exported files apart by the filters used.
+- **Affects:** ReportModule (reads Branch, Setting, User services). Checked: temporary HTTP test of the 9 student reports, per-course export (both portals) and admin users log; rolled back. All-courses not checked (its export is still broken).
+- **Commit:** uncommitted
+
 ### 2026-12-25 — "رقم مرجع السداد" on payments
-- **Changed:** migration `2026_12_25_000001` (`reference_number`); field in `reg_modals` + check in `reg_modals_js`; `payAction` in both Course controllers; `CourseRegPaymentService`; `PaymentMethod::requires_reference`.
+- **Changed:** migration `2026_12_25_000001` (`reference_number`); field in `reg_modals` + check in `reg_modals_js`; payments modal widened to 1100px, new-payment form on one row, reference after the method in the list; `payAction` in both Course controllers; `CourseRegPaymentService`; `PaymentMethod::requires_reference`.
 - **Why:** owner request — تابي / تمارا payments must have a reference.
 - **Affects:** CourseModule, StudentModule (shared modals), SettingModule model. Checked: temporary HTTP test (both portals, rolled back) + Chrome on course and student pages.
-- **Commit:** uncommitted
+- **Commit:** 31f4e45
 
 ### 2026-11-26 — Permission "فلتر التقارير بالموظفين"
 - **Changed:** PermissionModule migration (+ seeder) creates `filter_reports_by_reg_by`; checkbox (value 8) on user create/edit; `ReportUserController` keeps `regby` + passes `$reg_by_employees` only with the permission; 10 report views gate the filter with `@isset($reg_by_employees)` instead of admin-only.
 - **Why:** owner request — let chosen employees filter reports by "تم التسجيل عن طريق".
 - **Affects:** ReportModule (user portal), UserModule forms, PermissionModule. Checked: temporary HTTP test (employee without / with the permission on all 10 reports + Excel, admin unchanged; rolled back). Not checked in a browser.
-- **Commit:** uncommitted
+- **Commit:** c218cd9
 
 ### 2026-11-25 — ReminderModule "الأشعارات"
 - **Changed:** new `Modules/ReminderModule` (both portals); bell icon in `layoutmodule::admin.header`; `reminders.js`, CSS; `modules_statuses.json`. Then by owner request: admin's icon/count covers all reminders incl. private ones; list as one card per row instead of a table; no main nav item, add link in the bell menu footer.
@@ -218,9 +228,3 @@
 - **Affects:** SettingModule, CourseModule, StudentModule, ReportModule, LayoutModule, `custom.js`, `custom-rtl.css`, `modules_statuses.json`
 - **Commit:** 9f1f921, 80cfb2b (migrations folder case), ead253a, a40f3aa
 - **Later same day:** "نسخ البيانات" includes "تم التسجيل عن طريق" for admins / users with new permission `show_reg_by_in_copy` (seeder + user form checkboxes) — d4a2edd. Then: "قطاع العمل" in student Excel exports only for admins / users with new permission `show_company_in_reports` (id 7) — 6a92c17; `UpdateRegBy` log shows old → new name — ed85d66
-
-### 2026-10-17 — Initial project memory setup
-- **Changed:** `CLAUDE.md`, `docs/progress.md` filled in from codebase exploration
-- **Why:** give each session project context
-- **Affects:** none (docs only)
-- **Commit:** f68cd06

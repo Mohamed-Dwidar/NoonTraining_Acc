@@ -16,6 +16,7 @@ use Modules\LogModule\Services\LogService;
 use Modules\ReportModule\Exports\CourseExport;
 use Modules\ReportModule\Exports\CourseRegExport;
 use Modules\ReportModule\Exports\LogExport;
+use Modules\ReportModule\Services\ReportFileNameService;
 use Modules\SettingModule\Services\RegByEmployeeService;
 use Modules\UserModule\Services\UserService;
 
@@ -24,11 +25,13 @@ class ReportAdminController extends Controller {
     private $courseService;
     private $logService;
     private $regByEmployeeService;
+    private $reportFileNameService;
     private $branchService;
     private $userService;
     private $adminService;
 
-    public function __construct(CourseRegService $courseRegService, CourseService $courseService, LogService $logService, BranchService $branchService, UserService $userService, AdminService $adminService, RegByEmployeeService $regByEmployeeService) {
+    public function __construct(CourseRegService $courseRegService, CourseService $courseService, LogService $logService, BranchService $branchService, UserService $userService, AdminService $adminService, RegByEmployeeService $regByEmployeeService, ReportFileNameService $reportFileNameService) {
+        $this->reportFileNameService = $reportFileNameService;
         $this->regByEmployeeService = $regByEmployeeService;
         $this->courseRegService = $courseRegService;
         $this->courseService = $courseService;
@@ -54,7 +57,7 @@ class ReportAdminController extends Controller {
             ->orderBy('course_regs.created_at', 'ASC');
 
         if ($request->export == 'yes') {
-            return Excel::download(new CourseRegExport($query->get()), 'تقرير بكامل الطلاب.xlsx');
+            return Excel::download(new CourseRegExport($query->get()), $this->reportFileNameService->make('تقرير بكامل الطلاب', $request->all()));
         }
 
         $courses_regs = $query->paginate(50);
@@ -75,7 +78,7 @@ class ReportAdminController extends Controller {
             ->orderBy('courses.course_org_nu', 'ASC');
 
         if ($request->export == 'yes') {
-            return Excel::download(new CourseExport($query->get()), 'تقرير بالدورات .xlsx');
+            return Excel::download(new CourseExport($query->get()), $this->reportFileNameService->make('تقرير بالدورات', $request->all()));
         }
 
         $courses = $query->paginate(50);
@@ -88,7 +91,7 @@ class ReportAdminController extends Controller {
 
         $courses_regs = $this->courseRegService->findAllWithFilter($request->all())->get();
         $course = $this->courseService->findOne($request->id);
-        return Excel::download(new CourseRegExport($courses_regs), 'تقرير بالطلاب المسجلين لدورة ' . $course->fullName . '.xlsx');
+        return Excel::download(new CourseRegExport($courses_regs), $this->reportFileNameService->make('تقرير بالطلاب المسجلين لدورة ' . $course->fullName, $request->except('brnch')));
     }
 
     public function reportStudentsNotPaid(Request $request) {
@@ -101,7 +104,7 @@ class ReportAdminController extends Controller {
         $query = $this->courseRegService->findAllWithFilter($request->all());
 
         if ($request->export == 'yes') {
-            return Excel::download(new CourseRegExport($query->get()), 'تقرير بالطلاب الغير مسددين إطلاقاٌ.xlsx');
+            return Excel::download(new CourseRegExport($query->get()), $this->reportFileNameService->make('تقرير بالطلاب الغير مسددين إطلاقاٌ', $request->all()));
         }
 
         $courses_regs = $query->paginate(50);
@@ -119,7 +122,7 @@ class ReportAdminController extends Controller {
         $query = $this->courseRegService->findAllWithFilter($request->all());
 
         if ($request->export == 'yes') {
-            return Excel::download(new CourseRegExport($query->get()), 'تقرير بالطلاب عليهم أقساط.xlsx');
+            return Excel::download(new CourseRegExport($query->get()), $this->reportFileNameService->make('تقرير بالطلاب عليهم أقساط', $request->all()));
         }
 
         $courses_regs = $query->paginate(50);
@@ -137,7 +140,7 @@ class ReportAdminController extends Controller {
         $query = $this->courseRegService->findAllWithFilter($request->all());
 
         if ($request->export == 'yes') {
-            return Excel::download(new CourseRegExport($query->get()), 'تقرير بالطلاب عليهم رسوم الاختبار فقط.xlsx');
+            return Excel::download(new CourseRegExport($query->get()), $this->reportFileNameService->make('تقرير بالطلاب عليهم رسوم الاختبار فقط', $request->all()));
         }
 
         $courses_regs = $query->paginate(50);
@@ -155,7 +158,7 @@ class ReportAdminController extends Controller {
         $query = $this->courseRegService->findAllWithFilter($request->all());
 
         if ($request->export == 'yes') {
-            return Excel::download(new CourseRegExport($query->get()), 'تقرير بالطلاب المسددين.xlsx');
+            return Excel::download(new CourseRegExport($query->get()), $this->reportFileNameService->make('تقرير بالطلاب المسددين', $request->all()));
         }
 
         $courses_regs = $query->paginate(50);
@@ -173,7 +176,7 @@ class ReportAdminController extends Controller {
         $query = $this->courseRegService->findAllWithFilter($request->all());
 
         if ($request->export == 'yes') {
-            return Excel::download(new CourseRegExport($query->get()), 'تقرير بالطلاب المستلمين للشهادات.xlsx');
+            return Excel::download(new CourseRegExport($query->get()), $this->reportFileNameService->make('تقرير بالطلاب المستلمين للشهادات', $request->all()));
         }
 
         $courses_regs = $query->paginate(50);
@@ -191,7 +194,7 @@ class ReportAdminController extends Controller {
         $query = $this->courseRegService->findAllWithFilter($request->all());
 
         if ($request->export == 'yes') {
-            return Excel::download(new CourseRegExport($query->get()), 'تقرير بالطلاب الغير مستلمين للشهادات.xlsx');
+            return Excel::download(new CourseRegExport($query->get()), $this->reportFileNameService->make('تقرير بالطلاب الغير مستلمين للشهادات', $request->all()));
         }
 
         $courses_regs = $query->paginate(50);
@@ -209,7 +212,7 @@ class ReportAdminController extends Controller {
         $query = $this->courseRegService->findAllWithFilter($request->all());
 
         if ($request->export == 'yes') {
-            return Excel::download(new CourseRegExport($query->get()), 'تقرير بالطلاب المغادرين.xlsx');
+            return Excel::download(new CourseRegExport($query->get()), $this->reportFileNameService->make('تقرير بالطلاب المغادرين', $request->all()));
         }
 
         $courses_regs = $query->paginate(50);
@@ -227,7 +230,7 @@ class ReportAdminController extends Controller {
         $query = $this->courseRegService->findAllWithFilter($request->all());
 
         if ($request->export == 'yes') {
-            return Excel::download(new CourseRegExport($query->get()), 'تقرير بالمحالين إلى القضاء.xlsx');
+            return Excel::download(new CourseRegExport($query->get()), $this->reportFileNameService->make('تقرير بالمحالين إلى القضاء', $request->all()));
         }
 
         $courses_regs = $query->paginate(50);
@@ -243,7 +246,7 @@ class ReportAdminController extends Controller {
     public function usersLog(Request $request) {
         if ($request->export == 'yes') {
             $logs = $this->logService->findAllWithFilter($request->all())->get();
-            return Excel::download(new LogExport($logs), 'تقرير بالزيارات للمستخدمين.xlsx');
+            return Excel::download(new LogExport($logs), $this->reportFileNameService->make('تقرير بالزيارات للمستخدمين', $request->all()));
         } else {
             $logs = $this->logService->findAllWithFilter($request->all())->paginate(50);
             $users = $this->userService->findAll();
