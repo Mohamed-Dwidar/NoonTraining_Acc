@@ -114,7 +114,8 @@ class CourseRegPaymentService
             'pay_type' => $data['pay_type'],
             'amount' => $data['amount'],
             'paid_at' => $data['paid_at'], //$arr_date[2] . '-' . $arr_date[1] . '-' . $arr_date[0],
-            'payment_method_id' => $data['payment_method_id'] // old enum `pay_method` is no longer written
+            'payment_method_id' => $data['payment_method_id'], // old enum `pay_method` is no longer written
+            'reference_number' => trim($data['reference_number'] ?? '') ?: null,
         ];
         $this->courseRegPaymentRepository->create($date_data);
 

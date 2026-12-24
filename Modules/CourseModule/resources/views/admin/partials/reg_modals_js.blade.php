@@ -266,12 +266,20 @@
                     actvRegID = this.id;
                     $('#modal-pay-info div.modal-content').html($('#pay-' + actvRegID + '-info').html());
                 });
+                // "رقم مرجع السداد" is required for تابي / تمارا only
+                // (not closest('form'): the form tag is inside a table, so the browser leaves it empty)
+                $('.pay-modal select[name="payment_method_id"]').on('change', function() {
+                    var required = $(this).find(':selected').data('requires-reference') == 1;
+                    $(this).closest('.pay-modal').find('.reference-required').toggle(required);
+                }).trigger('change');
                 $('.pay-modal .pay').click(function() {;
                     var regPriceRest = parseFloat($('#pay-' + actvRegID + '-info #price_rest').val()) ;
                     var regExamFeesRest = parseFloat($('#pay-' + actvRegID + '-info #exam_fees_rest').val()) ;
                     var payType = $('#pay-' + actvRegID + '-info  #pay_type').find(":selected").val();
                     var payAmount = parseFloat($('#pay-' + actvRegID + '-info #pay_amount').val());
                     var payDate = $('#pay-' + actvRegID + '-info #paid_at').val();
+                    var needsReference = $('#pay-' + actvRegID + '-info #payment_method_id').find(':selected').data('requires-reference') == 1;
+                    var payReference = $.trim($('#pay-' + actvRegID + '-info #reference_number').val());
                     //  console.log();
                     //  return false;
 
@@ -280,6 +288,9 @@
                         return false;
                     }else if(payDate == ''){
                         showPayAlert('يجب ادخال تاريخ الدفع');
+                        return false;
+                    }else if(needsReference && payReference == ''){
+                        showPayAlert('يجب ادخال رقم مرجع السداد');
                         return false;
                     }else if(payType == 'دفعة للدورة'){
                         if(payAmount > regPriceRest){       //if paid more than the rest price

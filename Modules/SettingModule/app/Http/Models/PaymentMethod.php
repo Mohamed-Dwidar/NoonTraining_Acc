@@ -4,6 +4,7 @@ namespace Modules\SettingModule\app\Http\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 use Modules\CourseModule\app\Http\Models\CourseRegPayment;
 
 /**
@@ -20,6 +21,14 @@ class PaymentMethod extends Model
         'name',
         'is_active',
     ];
+
+    /** Methods that need "رقم مرجع السداد" (matched inside the name, so "تابي - Tabby" still counts) */
+    const REFERENCE_REQUIRED_NAMES = ['تابي', 'تمارا'];
+
+    public function getRequiresReferenceAttribute(): bool
+    {
+        return Str::contains($this->name, self::REFERENCE_REQUIRED_NAMES);
+    }
 
     function payments()
     {

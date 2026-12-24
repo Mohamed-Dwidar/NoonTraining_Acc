@@ -14,6 +14,7 @@ class CourseRegPayment extends Model
         'student_id',
         'pay_method',
         'payment_method_id',
+        'reference_number',
         'amount',
         'paid_at',
         'pay_type'

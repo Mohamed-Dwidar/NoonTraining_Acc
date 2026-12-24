@@ -281,12 +281,14 @@ class CourseAdminController extends Controller {
             [
                 'id' => 'required',
                 'payment_method_id' => 'required',
+                'reference_number' => 'nullable|string|max:100',
                 'amount' => 'required|numeric',
                 'paid_at' => 'required|date',
                 'pay_type' => 'required'
             ],
             [
                 'payment_method_id.required' => 'يجب اختيار طريقة الدفع',
+                'reference_number.max' => 'رقم مرجع السداد يجب ألا يزيد عن 100 حرف',
                 'amount.required' => 'يجب ادخال قيمة الدفعة',
                 'amount.numeric' => 'يجب ادخال قيمة الدفعة بطريقة صحيحة و ان تكون الارقام باللغة الانجليزية',
                 'paid_at.required' => 'يجب ادخال تاريخ الدفع',
@@ -301,8 +303,13 @@ class CourseAdminController extends Controller {
                 ->withInput();
         }
         // must be an active method from the "طرق الدفع" list (SettingModule)
-        if (!$this->courseRegPaymentService->findPaymentMethod($request->payment_method_id)) {
+        $payment_method = $this->courseRegPaymentService->findPaymentMethod($request->payment_method_id);
+        if (!$payment_method) {
             return back()->withErrors('طريقة الدفع غير موجودة او غير مفعلة')->withInput();
+        }
+        // تابي / تمارا need a payment reference
+        if ($payment_method->requires_reference && trim((string) $request->reference_number) === '') {
+            return back()->withErrors('يجب ادخال رقم مرجع السداد عند الدفع عن طريق ' . $payment_method->name)->withInput();
         }
         $course_reg = $this->courseRegPaymentService->takePayAction($request->all());
 

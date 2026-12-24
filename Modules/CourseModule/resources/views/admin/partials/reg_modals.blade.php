@@ -498,7 +498,7 @@
                                                 {{-- </div> --}}
 
                                                 <div class="modal fade text-xs-left pay-modal" id="modal-pay-{{ $reg->id }}" tabindex="-1" role="dialog" aria-labelledby="myModalLabel90" aria-hidden="true">
-                                                    <div class="modal-dialog" role="document" style="max-width: 800px;">
+                                                    <div class="modal-dialog" role="document" style="max-width: 1100px;">
                                                         <div class="modal-content">
                                                             <div id="pay-{{ $reg->id }}-info" style="">
                                                                 <div class="modal-body content-reports pay-modal" style="padding:0">
@@ -597,15 +597,19 @@
                                                                                                 <div class="col-md-3">
                                                                                                     <b>- ( {{$payment->pay_type}} )</b>
                                                                                                 </div>
-                                                                                                <div class="col-md-3">
+                                                                                                <div class="col-md-2">
                                                                                                     {{$payment->paid_at}}
                                                                                                 </div>
                                                                                                 <div class="col-md-2">
                                                                                                     <b>{{$payment->amount}}  ر.س </b>
                                                                                                 </div>
-                                                                                                <div class="col-md-3">
+                                                                                                <div class="col-md-5">
                                                                                                     [ {{$payment->payment_method_name}} ]
+                                                                                                    @if($payment->reference_number)
+                                                                                                    <small>- مرجع السداد : {{ $payment->reference_number }}</small>
+                                                                                                    @endif
                                                                                                 </div>
+                                                                                                <div class="clearfix"></div>
                                                                                             @endforeach
                                                                                             @endif
                                                                                         </div>
@@ -624,7 +628,7 @@
                                                                                                     <h4 class="card-title" style="float: right;">تسجيل دفع جديد</h4>
                                                                                                 </div>
 
-                                                                                                <div class="col-md-3">
+                                                                                                <div class="col-lg-3 col-md-3">
                                                                                                     <label for="pay_type">نوع الدفع :</label>
                                                                                                     <span>
                                                                                                         <select id="pay_type" name="pay_type" class="form-control">
@@ -638,29 +642,36 @@
                                                                                                 </div>
 
 
-                                                                                                <div class="col-md-2">
+                                                                                                <div class="col-lg-2 col-md-2">
                                                                                                     <label for="amount">القيمة :</label>
                                                                                                     <span>
                                                                                                         <input type="text" id="pay_amount" class="form-control" name="amount" />
                                                                                                     </span>
                                                                                                 </div>
 
-                                                                                                <div class="col-md-4">
+                                                                                                <div class="col-lg-2 col-md-4">
                                                                                                     <label for="paid_at">تاريخ الدفع :</label>
                                                                                                     <span>
                                                                                                         <input type="date" id="paid_at" class="form-control" name="paid_at" />
                                                                                                     </span>
                                                                                                 </div>
 
-                                                                                                <div class="col-md-2">
+                                                                                                <div class="col-lg-2 col-md-3">
                                                                                                     <label for="payment_method_id">طريقة الدفع :</label>
                                                                                                     <span>
                                                                                                         <select id="payment_method_id" name="payment_method_id" class="form-control">
                                                                                                                 {{-- "طرق الدفع" list from system settings (SettingModule) --}}
                                                                                                                 @foreach ($paymentMethods as $paymentMethod)
-                                                                                                                    <option value="{{ $paymentMethod->id }}">{{ $paymentMethod->name }}</option>
+                                                                                                                    <option value="{{ $paymentMethod->id }}" data-requires-reference="{{ $paymentMethod->requires_reference ? 1 : 0 }}">{{ $paymentMethod->name }}</option>
                                                                                                                 @endforeach
                                                                                                             </select>
+                                                                                                    </span>
+                                                                                                </div>
+
+                                                                                                <div class="col-lg-2 col-md-5">
+                                                                                                    <label for="reference_number">رقم مرجع السداد <span class="reference-required" style="color:red; display:none">*</span> :</label>
+                                                                                                    <span>
+                                                                                                        <input type="text" id="reference_number" class="form-control" name="reference_number" maxlength="100" />
                                                                                                     </span>
                                                                                                 </div>
 
